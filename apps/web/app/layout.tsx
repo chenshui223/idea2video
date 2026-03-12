@@ -17,7 +17,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${spaceGrotesk.variable} ${plexMono.variable}`}>
+      <body className={`studio-body ${spaceGrotesk.variable} ${plexMono.variable}`}>
         {children}
       </body>
     </html>
