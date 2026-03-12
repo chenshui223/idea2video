@@ -44,6 +44,14 @@ def test_job_flow(monkeypatch):
     )
     assert status.status_code == 200
     assert status.json()["job_id"] == job_id
+    assert status.json()["created_at"]
+    assert status.json()["stage"] == "queued"
+
+    listing = client.get("/api/jobs", headers={"Authorization": f"Bearer {token}"})
+    assert listing.status_code == 200
+    listed = next(item for item in listing.json()["jobs"] if item["job_id"] == job_id)
+    assert listed["summary"] == "hello"
+    assert listed["media_counts"] == {"images": 0, "videos": 0}
 
 
 def json_dump(payload):

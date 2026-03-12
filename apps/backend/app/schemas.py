@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
@@ -50,10 +51,19 @@ class JobCreateResponse(BaseModel):
     status: str
 
 
+class JobMediaCounts(BaseModel):
+    images: int
+    videos: int
+
+
 class JobStatusResponse(BaseModel):
     job_id: str
     status: str
     progress: int
+    summary: Optional[str] = None
+    media_counts: Optional[JobMediaCounts] = None
+    created_at: Optional[datetime] = None
+    stage: Optional[str] = None
     result: Optional[dict] = None
     error: Optional[str] = None
 
@@ -62,6 +72,10 @@ class JobListItem(BaseModel):
     job_id: str
     status: str
     progress: int
+    summary: Optional[str] = None
+    media_counts: Optional[JobMediaCounts] = None
+    created_at: Optional[datetime] = None
+    stage: Optional[str] = None
 
 
 class JobListResponse(BaseModel):
