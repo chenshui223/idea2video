@@ -55,7 +55,7 @@ export function getJobStatusTone(status: JobStatus): JobStatusTone {
     return "danger";
   }
 
-  if (status === "running") {
+  if (status === "running" || status === "analyzing" || status === "composing" || status === "rendering") {
     return "active";
   }
 

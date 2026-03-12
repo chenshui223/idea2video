@@ -20,6 +20,10 @@ function getStatusLabel(status: string) {
     return "Failed";
   }
 
+  if (status === "analyzing" || status === "composing" || status === "rendering") {
+    return "Running";
+  }
+
   if (status === "running") {
     return "Running";
   }

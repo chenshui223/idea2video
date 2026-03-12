@@ -32,6 +32,9 @@ describe("getJobStatusTone", () => {
   it("returns tones for primary status families", () => {
     expect(getJobStatusTone("queued")).toBe("neutral");
     expect(getJobStatusTone("running")).toBe("active");
+    expect(getJobStatusTone("analyzing")).toBe("active");
+    expect(getJobStatusTone("composing")).toBe("active");
+    expect(getJobStatusTone("rendering")).toBe("active");
     expect(getJobStatusTone("done")).toBe("success");
     expect(getJobStatusTone("failed")).toBe("danger");
   });

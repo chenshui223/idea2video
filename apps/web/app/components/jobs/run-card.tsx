@@ -19,6 +19,10 @@ function formatStatusLabel(status: string) {
     return "Done";
   }
 
+  if (status === "analyzing" || status === "composing" || status === "rendering") {
+    return "Running";
+  }
+
   if (status === "running") {
     return "Running";
   }
