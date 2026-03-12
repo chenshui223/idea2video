@@ -1,67 +1,117 @@
 "use client";
 
+import React from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { DescribeStep } from "./components/create/describe-step";
+import { DirectStep } from "./components/create/direct-step";
+import { LaunchStep } from "./components/create/launch-step";
+import { UploadStep } from "./components/create/upload-step";
+import { StatusPill } from "./components/status-pill";
+import { StepProgress } from "./components/step-progress";
+import { StudioShell } from "./components/studio-shell";
+import {
+  buildJobConfig,
+  buildSubmissionSummary,
+  canAdvanceFromStep,
+  createFlowSteps,
+  type CreateFlowState,
+  type CreateFlowStep,
+  type PacingChoice,
+  type VisualFeel,
+} from "./lib/create-flow";
+
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+
+const stepDefinitions = [
+  { id: "describe", label: "Brief" },
+  { id: "upload", label: "Upload" },
+  { id: "direct", label: "Direct" },
+  { id: "launch", label: "Launch" },
+] satisfies Array<{ id: CreateFlowStep; label: string }>;
+
+const initialState: CreateFlowState = {
+  prompt: "Create a polished launch teaser that feels premium, optimistic, and fast-moving.",
+  visualFeel: "cinematic",
+  negativePrompt: "",
+  images: [],
+  videos: [],
+  pacing: "balanced",
+  subtitlesEnabled: true,
+  subtitleStyle: "outline_white",
+  brandEnabled: false,
+  businessCardUrl: "",
+  businessCardDuration: 3,
+  logoOpening: true,
+  logoDuration: 3,
+  autoTrim: false,
+  autoTrimDuration: 6,
+  clipDuration: 8,
+  maxDuration: 50,
+};
+
+function getStepMessage(step: CreateFlowStep) {
+  if (step === "describe") {
+    return "Add a creative brief before continuing.";
+  }
+
+  if (step === "upload") {
+    return "Upload at least one image or video to continue.";
+  }
+
+  return "";
+}
 
 export default function HomePage() {
   const router = useRouter();
-  const [prompt, setPrompt] = useState("");
-  const [style, setStyle] = useState("cinematic, professional");
-  const [negativePrompt, setNegativePrompt] = useState("");
-  const [transitions, setTransitions] = useState(true);
-  const [transitionMode, setTransitionMode] = useState("random");
-  const [transitionDuration, setTransitionDuration] = useState(1.0);
-  const [subtitleStyle, setSubtitleStyle] = useState("outline_white");
-  const [businessCardUrl, setBusinessCardUrl] = useState("");
-  const [businessCardDuration, setBusinessCardDuration] = useState(3);
-  const [logoOpening, setLogoOpening] = useState(true);
-  const [logoDuration, setLogoDuration] = useState(3);
-  const [autoTrim, setAutoTrim] = useState(false);
-  const [autoTrimDuration, setAutoTrimDuration] = useState(6.0);
-  const [videoDuration, setVideoDuration] = useState(8);
-  const [maxDuration, setMaxDuration] = useState(50);
+  const [state, setState] = useState<CreateFlowState>(initialState);
+  const [stepIndex, setStepIndex] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [stepError, setStepError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+
+  const currentStep = createFlowSteps[stepIndex];
+  const summary = buildSubmissionSummary(state);
+
+  const updateField = <Field extends keyof CreateFlowState>(field: Field, value: CreateFlowState[Field]) => {
+    setState((currentState) => ({
+      ...currentState,
+      [field]: value,
+    }));
+  };
+
+  const goToNextStep = () => {
+    if (!canAdvanceFromStep(currentStep, state)) {
+      setStepError(getStepMessage(currentStep));
+      return;
+    }
+
+    setStepError("");
+    setStepIndex((currentIndex) => Math.min(currentIndex + 1, createFlowSteps.length - 1));
+  };
+
+  const goToPreviousStep = () => {
+    setStepError("");
+    setSubmitError("");
+    setStepIndex((currentIndex) => Math.max(currentIndex - 1, 0));
+  };
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
+    setSubmitError("");
+
+    if (!canAdvanceFromStep("upload", state) || !canAdvanceFromStep("describe", state)) {
+      setStepError(getStepMessage(!canAdvanceFromStep("describe", state) ? "describe" : "upload"));
+      return;
+    }
+
     setLoading(true);
 
-    const form = event.currentTarget;
-    const images = (form.elements.namedItem("images") as HTMLInputElement).files;
-    const videos = (form.elements.namedItem("videos") as HTMLInputElement).files;
-
-    const config = {
-      user_prompt: prompt,
-      style,
-      negative_prompt: negativePrompt || null,
-      transitions,
-      transition_mode: transitionMode,
-      transition_duration: Number(transitionDuration),
-      subtitle_style: subtitleStyle,
-      business_card_url: businessCardUrl || null,
-      business_card_duration: Number(businessCardDuration),
-      logo_opening: logoOpening,
-      logo_duration: Number(logoDuration),
-      auto_trim: autoTrim,
-      auto_trim_duration: Number(autoTrimDuration),
-      video_generation_duration: Number(videoDuration),
-      max_total_duration: Number(maxDuration),
-      enable_vision_analysis: true,
-      logo_detection: true,
-    };
-
     const body = new FormData();
-    body.append("config", JSON.stringify(config));
-    if (images) {
-      Array.from(images).forEach((file) => body.append("images", file));
-    }
-    if (videos) {
-      Array.from(videos).forEach((file) => body.append("videos", file));
-    }
+    body.append("config", JSON.stringify(buildJobConfig(state)));
+    state.images.forEach((file) => body.append("images", file));
+    state.videos.forEach((file) => body.append("videos", file));
 
     const token = localStorage.getItem("token");
     if (!token) {
@@ -84,123 +134,136 @@ export default function HomePage() {
       }
       const data = await res.json();
       router.push(`/jobs/${data.job_id}`);
-    } catch (err: any) {
-      setError(err?.message || "Failed to create job");
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : "Failed to create job");
     } finally {
       setLoading(false);
     }
   };
 
+  const renderCurrentStep = () => {
+    if (currentStep === "describe") {
+      return (
+        <DescribeStep
+          prompt={state.prompt}
+          error={stepError}
+          onPromptChange={(value) => {
+            updateField("prompt", value);
+            setStepError("");
+          }}
+        />
+      );
+    }
+
+    if (currentStep === "upload") {
+      return (
+        <UploadStep
+          imageCount={state.images.length}
+          videoCount={state.videos.length}
+          error={stepError}
+          onImagesChange={(files) => {
+            updateField("images", files);
+            setStepError("");
+          }}
+          onVideosChange={(files) => {
+            updateField("videos", files);
+            setStepError("");
+          }}
+        />
+      );
+    }
+
+    if (currentStep === "direct") {
+      return (
+        <DirectStep
+          state={state}
+          onVisualFeelChange={(value: VisualFeel) => updateField("visualFeel", value)}
+          onPacingChange={(value: PacingChoice) => updateField("pacing", value)}
+          onToggleChange={(field, value) => updateField(field, value)}
+          onTextFieldChange={(field, value) => updateField(field, value)}
+          onNumberFieldChange={(field, value) => updateField(field, value)}
+          onAdvancedToggleChange={(field, value) => updateField(field, value)}
+        />
+      );
+    }
+
+    return <LaunchStep summary={summary} submitError={submitError} />;
+  };
+
   return (
-    <main className="page">
-      <section className="hero">
-        <div className="toolbar">
-          <span className="tag">Mixed Media Pipeline</span>
-          <span className="tag">Async Jobs</span>
-          <span className="tag">FFmpeg Worker</span>
-        </div>
-        <h1>Idea2Video Studio</h1>
-        <p>
-          Upload images and videos, tune the scene settings, and launch a full pipeline that builds a branded final cut.
-        </p>
-      </section>
+    <StudioShell
+      eyebrow="Future Studio"
+      title="Direct your next video in four clean steps."
+      description="Guide the brief, bring the footage, shape the rhythm, and launch a first cut without managing every low-level pipeline control."
+      meta={<StatusPill label={`Step ${stepIndex + 1} of ${createFlowSteps.length}`} tone="active" />}
+    >
+      <StepProgress currentStep={currentStep} steps={stepDefinitions} />
 
-      <form className="grid" onSubmit={onSubmit}>
-        <section className="card">
-          <h3>Creative Direction</h3>
-          <label>核心文案</label>
-          <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} required />
+      <form className="wizard-layout" onSubmit={onSubmit}>
+        <div className="wizard-main">{renderCurrentStep()}</div>
 
-          <label>风格提示词</label>
-          <input value={style} onChange={(e) => setStyle(e.target.value)} />
-
-          <label>负面提示词</label>
-          <input value={negativePrompt} onChange={(e) => setNegativePrompt(e.target.value)} />
-        </section>
-
-        <section className="card">
-          <h3>素材上传</h3>
-          <label>图片</label>
-          <input name="images" type="file" accept="image/*" multiple />
-
-          <label>视频</label>
-          <input name="videos" type="file" accept="video/*" multiple />
-        </section>
-
-        <section className="card">
-          <h3>镜头节奏</h3>
-          <label>单镜头时长 (秒)</label>
-          <input type="number" value={videoDuration} onChange={(e) => setVideoDuration(Number(e.target.value))} />
-
-          <label>总时长上限 (秒)</label>
-          <input type="number" value={maxDuration} onChange={(e) => setMaxDuration(Number(e.target.value))} />
-
-          <label>自动裁剪视频</label>
-          <select value={autoTrim ? "yes" : "no"} onChange={(e) => setAutoTrim(e.target.value === "yes")}>
-            <option value="yes">启用</option>
-            <option value="no">关闭</option>
-          </select>
-
-          <label>裁剪保留时长 (秒)</label>
-          <input type="number" value={autoTrimDuration} onChange={(e) => setAutoTrimDuration(Number(e.target.value))} />
-        </section>
-
-        <section className="card">
-          <h3>转场与字幕</h3>
-          <label>启用转场</label>
-          <select value={transitions ? "yes" : "no"} onChange={(e) => setTransitions(e.target.value === "yes")}>
-            <option value="yes">启用</option>
-            <option value="no">关闭</option>
-          </select>
-
-          <label>转场模式</label>
-          <select value={transitionMode} onChange={(e) => setTransitionMode(e.target.value)}>
-            <option value="random">随机</option>
-            <option value="fixed">固定淡入淡出</option>
-            <option value="sequential">顺序</option>
-          </select>
-
-          <label>转场时长 (秒)</label>
-          <input type="number" step="0.1" value={transitionDuration} onChange={(e) => setTransitionDuration(Number(e.target.value))} />
-
-          <label>字幕样式</label>
-          <select value={subtitleStyle} onChange={(e) => setSubtitleStyle(e.target.value)}>
-            <option value="outline_white">描边白字</option>
-            <option value="black_bg_white">黑底白字</option>
-          </select>
-        </section>
-
-        <section className="card">
-          <h3>品牌元素</h3>
-          <label>Logo 开场</label>
-          <select value={logoOpening ? "yes" : "no"} onChange={(e) => setLogoOpening(e.target.value === "yes")}>
-            <option value="yes">启用</option>
-            <option value="no">关闭</option>
-          </select>
-
-          <label>Logo 展示时长 (秒)</label>
-          <input type="number" value={logoDuration} onChange={(e) => setLogoDuration(Number(e.target.value))} />
-
-          <label>企业名片图片 URL</label>
-          <input value={businessCardUrl} onChange={(e) => setBusinessCardUrl(e.target.value)} />
-
-          <label>名片展示时长 (秒)</label>
-          <input type="number" value={businessCardDuration} onChange={(e) => setBusinessCardDuration(Number(e.target.value))} />
-        </section>
-
-        <section className="card">
-          <h3>提交</h3>
-          <p>{error ? `错误: ${error}` : "创建任务后可在任务列表中查看进度。"}</p>
-          <div className="toolbar">
-            <button type="submit" disabled={loading}>
-              {loading ? "提交中..." : "一键生成"}
-            </button>
-            <button type="button" className="secondary" onClick={() => router.push("/jobs")}>
-              查看任务
-            </button>
+        <aside className="card wizard-sidebar">
+          <div className="wizard-sidebar__section">
+            <span className="tag">Studio brief</span>
+            <h2>{stepDefinitions[stepIndex].label}</h2>
+            <p>
+              {currentStep === "describe"
+                ? "Start with the outcome you want. Mood first, settings later."
+                : currentStep === "upload"
+                  ? "Upload source material so the system can build a grounded first cut."
+                  : currentStep === "direct"
+                    ? "Shape the look and rhythm with a few clear choices."
+                    : "Review everything before you start directing this video."}
+            </p>
           </div>
-        </section>
+
+          <div className="wizard-sidebar__section">
+            <span className="wizard-sidebar__label">Current brief</span>
+            <p>{summary.brief || "No brief yet. Add the core message in the first step."}</p>
+          </div>
+
+          <div className="wizard-stats">
+            <div className="wizard-stat">
+              <strong>{summary.mediaCounts.images}</strong>
+              <span>images</span>
+            </div>
+            <div className="wizard-stat">
+              <strong>{summary.mediaCounts.videos}</strong>
+              <span>videos</span>
+            </div>
+          </div>
+
+          <div className="wizard-sidebar__section">
+            <span className="wizard-sidebar__label">Direction snapshot</span>
+            <p>
+              {summary.visualFeel} look, {summary.pacing} pacing, subtitles{" "}
+              {summary.subtitlesEnabled ? "on" : "off"}.
+            </p>
+          </div>
+
+          <div className="wizard-actions">
+            <button type="button" className="secondary" onClick={() => router.push("/jobs")}>
+              View runs
+            </button>
+
+            {stepIndex > 0 ? (
+              <button type="button" className="secondary" onClick={goToPreviousStep}>
+                Back
+              </button>
+            ) : null}
+
+            {currentStep === "launch" ? (
+              <button type="submit" disabled={loading}>
+                {loading ? "Launching..." : "Start directing this video"}
+              </button>
+            ) : (
+              <button type="button" onClick={goToNextStep}>
+                Continue
+              </button>
+            )}
+          </div>
+        </aside>
       </form>
-    </main>
+    </StudioShell>
   );
 }
