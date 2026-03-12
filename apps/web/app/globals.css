@@ -611,6 +611,110 @@ button.secondary {
   font-size: 14px;
 }
 
+.jobs-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.7fr) minmax(0, 1.3fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.jobs-overview,
+.jobs-main,
+.empty-state,
+.run-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.jobs-overview h2,
+.empty-state h2 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -0.05em;
+}
+
+.jobs-overview p,
+.empty-state p,
+.run-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.run-card__header,
+.run-card__copy,
+.run-card__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.run-card__header {
+  gap: 16px;
+}
+
+.run-card__copy h3 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+
+.run-card__stage {
+  font-size: 16px;
+}
+
+.run-card__progress-copy {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.run-card__progress-copy span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.run-card__progress-copy strong {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+
+.run-card__progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.run-card__progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(120deg, var(--accent), var(--accent-3));
+}
+
+.run-card__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-weight: 600;
+}
+
 @media (max-width: 720px) {
   .page {
     padding: 32px 20px;
@@ -634,6 +738,10 @@ button.secondary {
   }
 
   .auth-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .jobs-layout {
     grid-template-columns: 1fr;
   }
 }
