@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+backend_dir = Path(__file__).resolve().parent.parent
+repo_root = backend_dir.parent.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(backend_dir / ".env", repo_root / ".env"),
+        extra="ignore",
+    )
 
     app_name: str = "Idea2Video Web"
     api_prefix: str = "/api"
