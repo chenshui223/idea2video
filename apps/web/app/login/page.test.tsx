@@ -27,7 +27,12 @@ describe("LoginPage", () => {
   });
 
   it("renders login errors inline", async () => {
-    vi.spyOn(global, "fetch").mockResolvedValue(new Response("Invalid credentials", { status: 401 }));
+    vi.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Invalid credentials" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
 
     const user = userEvent.setup();
 
@@ -37,6 +42,6 @@ describe("LoginPage", () => {
     await user.type(screen.getByLabelText(/password/i), "wrong-pass");
     await user.click(screen.getByRole("button", { name: /log in|登录/i }));
 
-    expect(await screen.findByText(/invalid credentials/i)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Invalid credentials$/);
   });
 });

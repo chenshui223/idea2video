@@ -9,6 +9,19 @@ import { StudioShell } from "../components/studio-shell";
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
+function getErrorMessage(body: string) {
+  try {
+    const payload = JSON.parse(body);
+    if (payload && typeof payload === "object" && typeof payload.detail === "string") {
+      return payload.detail;
+    }
+  } catch {
+    // Fall back to the raw response body when it is not JSON.
+  }
+
+  return body;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -29,7 +42,7 @@ export default function LoginPage() {
       });
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(text);
+        throw new Error(getErrorMessage(text));
       }
       const data = await res.json();
       localStorage.setItem("token", data.token);
