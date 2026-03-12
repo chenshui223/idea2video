@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from threading import Lock
 
 from sqlmodel import SQLModel, create_engine, Session
 from .config import settings
@@ -10,6 +11,7 @@ engine = create_engine(
     settings.database_url,
     connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
 )
+_db_init_lock = Lock()
 
 
 def _ensure_sqlite_parent_dir() -> None:
@@ -23,9 +25,11 @@ def _ensure_sqlite_parent_dir() -> None:
 
 def init_db() -> None:
     _ensure_sqlite_parent_dir()
-    SQLModel.metadata.create_all(engine)
+    with _db_init_lock:
+        SQLModel.metadata.create_all(engine)
 
 
 def get_session():
+    init_db()
     with Session(engine) as session:
         yield session
