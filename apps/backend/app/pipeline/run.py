@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import random
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
@@ -151,7 +151,13 @@ def _concat_with_transitions(clips: List[str], output: Path, transition: str, du
     return str(output)
 
 
-def run_pipeline(job_id: str, input_data: Dict[str, Any], storage: Storage, logger) -> Dict[str, Any]:
+def run_pipeline(
+    job_id: str,
+    input_data: Dict[str, Any],
+    storage: Storage,
+    logger,
+    report_stage: Callable[[str, int], None] = lambda stage, progress: None,
+) -> Dict[str, Any]:
     output_dir = storage.output_dir(job_id)
     uploads_dir = storage.upload_dir(job_id)
 
@@ -169,6 +175,8 @@ def run_pipeline(job_id: str, input_data: Dict[str, Any], storage: Storage, logg
 
     enable_vision = bool(config.get("enable_vision_analysis", True)) and settings.apiyi_api_key
 
+    report_stage("analyzing", 20)
+
     analysis: Optional[Dict[str, Any]] = None
     if enable_vision and images:
         try:
@@ -180,6 +188,7 @@ def run_pipeline(job_id: str, input_data: Dict[str, Any], storage: Storage, logg
         except Exception as exc:
             logger(f"Vision analysis failed: {exc}")
 
+    report_stage("composing", 55)
     script = build_script(analysis, config.get("user_prompt", ""))
     storyboard = build_storyboard(analysis, images, videos, config.get("video_generation_duration", 8))
 
@@ -234,6 +243,7 @@ def run_pipeline(job_id: str, input_data: Dict[str, Any], storage: Storage, logg
     transition_duration = float(config.get("transition_duration", 1.0))
     transition_mode = str(config.get("transition_mode", "random"))
 
+    report_stage("rendering", 90)
     if transition_enabled and len(clips) >= 2:
         if transition_mode == "fixed":
             transition = "fade"

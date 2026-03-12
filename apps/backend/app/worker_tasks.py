@@ -34,9 +34,13 @@ def process_job(job_id: str) -> None:
         update_job(session, job, status="running", progress=5, error=None)
 
         input_data = json.loads(job.input_json)
+
+        def report_stage(stage: str, progress: int) -> None:
+            update_job(session, job, status=stage, progress=progress, error=None)
+
         try:
-            result = run_pipeline(job_id, input_data, storage, logger)
-            update_job(session, job, status="done", progress=100, output_json=json.dumps(result))
+            result = run_pipeline(job_id, input_data, storage, logger, report_stage=report_stage)
+            update_job(session, job, status="done", progress=100, output_json=json.dumps(result), error=None)
         except Exception as exc:
             logger(f"Job failed: {exc}")
             update_job(session, job, status="failed", progress=100, error=str(exc))
