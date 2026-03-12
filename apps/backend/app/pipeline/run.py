@@ -89,7 +89,7 @@ def _make_video_clip(video_path: str, start: Optional[float], duration: Optional
 
 def _concat_simple(clips: List[str], output: Path) -> str:
     list_file = output.parent / "concat.txt"
-    lines = "".join([f"file '{Path(c).as_posix()}'\n" for c in clips])
+    lines = "".join([f"file '{Path(c).resolve().as_posix()}'\n" for c in clips])
     list_file.write_text(lines, encoding="utf-8")
     cmd = [
         "ffmpeg",
